@@ -2,9 +2,9 @@ name: desktop
 
 on:
   push:
-    paths: ["desktop/**", "engine/**", "spec/**", ".github/workflows/desktop.yml"]
+    paths: ["desktop/**", "engine/**", "spec/**", "scripts/**", ".github/workflows/desktop.yml"]
   pull_request:
-    paths: ["desktop/**", "engine/**", "spec/**", ".github/workflows/desktop.yml"]
+    paths: ["desktop/**", "engine/**", "spec/**", "scripts/**", ".github/workflows/desktop.yml"]
 
 permissions:
   contents: read
@@ -53,7 +53,8 @@ jobs:
         shell: bash
         run: KBLS_TEST_PYTHON="$(python -c 'import sys; print(sys.executable)')" cargo test
 
-  # Instalador de PRUEBA (sin firmar, sin motor empaquetado). No es una versión publicada.
+  # Instalador de PRUEBA (sin firmar). Incluye el motor (Python embebible + FFmpeg LGPL).
+  # No es una versión publicada.
   windows-installer:
     needs: test
     runs-on: windows-latest
@@ -64,19 +65,48 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: desktop/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: desktop/src-tauri
-      - name: Compilar instalador NSIS/MSI
+      - name: Empaquetar motor (Python embebible + FFmpeg LGPL) y prueba de humo
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python scripts/package_engine_windows.py
+      - name: Compilar instalador NSIS/MSI con el motor
         working-directory: desktop
         run: |
           npm ci
-          npx tauri build
+          npx tauri build --config src-tauri/tauri.engine.conf.json
+      - name: Instalar en silencio y ejecutar el motor desde la carpeta instalada
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem desktop/src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
+          Start-Process $setup.FullName -ArgumentList "/S" -Wait
+          $py = Get-ChildItem "$env:LOCALAPPDATA" -Recurse -Filter python.exe -ErrorAction SilentlyContinue |
+                Where-Object { $_.FullName -match "\\engine\\python\\python.exe$" } | Select-Object -First 1
+          if (-not $py) { throw "No se encontró el motor en la instalación" }
+          Write-Host "Motor instalado en $($py.FullName)"
+          $eng = Split-Path (Split-Path $py.FullName)
+          $app = Get-ChildItem (Split-Path $eng) -Filter "*.exe" | Where-Object { $_.Name -notmatch "uninstall" } | Select-Object -First 1
+          if (-not $app) { throw "No se encontró el ejecutable de la app" }
+          $env:KBLS_FFMPEG_DIR = Join-Path $eng "ffmpeg"
+          $env:NUMBA_CACHE_DIR = Join-Path $env:RUNNER_TEMP "numba"
+          & $py.FullName -I -c "from kbls_engine.testing.synth import pop_song; import soundfile as sf; s=pop_song(96, seed=2); sf.write(r'$env:RUNNER_TEMP\i.wav', s.y, s.sr)"
+          & $py.FullName -I -m kbls_engine.cli analyze "$env:RUNNER_TEMP\i.wav" -o $env:RUNNER_TEMP --no-lyrics
+          if ($LASTEXITCODE -ne 0) { throw "El motor instalado falló" }
+          & $py.FullName -I -m kbls_engine.cli export "$env:RUNNER_TEMP\i.kbls" --format pdf -o "$env:RUNNER_TEMP\i.pdf"
+          if ($LASTEXITCODE -ne 0) { throw "La exportación con el motor instalado falló" }
+          Write-Host "OK: app $($app.Name), motor instalado analiza y exporta"
       - uses: actions/upload-artifact@v4
         with:
           name: kb-live-score-windows-CI-PRUEBA-sin-firmar
           path: |
             desktop/src-tauri/target/release/bundle/nsis/*.exe
             desktop/src-tauri/target/release/bundle/msi/*.msi
+            desktop/engine-dist/engine-manifest.json
+            desktop/engine-dist/LICENSES-engine.txt
           retention-days: 14

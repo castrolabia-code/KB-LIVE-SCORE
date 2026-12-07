@@ -15,6 +15,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · Versiona
   velocidad, cola de importación, repertorios con tandas y versión por canción, exportaciones; ES/EN; paleta CASTRO LABS.
 - Motor: comando `export-setlist`; opciones de PDF (tema, página, columnas, tamaño) en la CLI; `source.originalPath`;
   aviso `lyrics_model_missing`.
+- Instalador de prueba con motor incluido (Python embebible PSF + FFmpeg LGPL verificado), prueba de
+  humo e instalación silenciosa en CI.
 - CI de escritorio: pruebas Rust (con motor real) y artefacto de instalador Windows **de prueba**, sin firmar.
 ### Fixed
 - Tempo duplicado por error en temas con contratiempos fuertes (caso real: 185 → 89 BPM).

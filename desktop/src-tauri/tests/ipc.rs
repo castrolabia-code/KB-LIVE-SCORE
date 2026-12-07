@@ -46,8 +46,8 @@ fn call(c: &Ctx, cmd: &str, args: Value) -> Result<Value, Value> {
 
 fn default_engine() -> EngineCommand {
     match std::env::var("KBLS_TEST_PYTHON") {
-        Ok(py) => EngineCommand { program: py.into(), prefix_args: vec!["-m".into(), "kbls_engine.cli".into()] },
-        Err(_) => EngineCommand { program: "motor-inexistente".into(), prefix_args: vec![] },
+        Ok(py) => EngineCommand { program: py.into(), prefix_args: vec!["-m".into(), "kbls_engine.cli".into()], env: vec![] },
+        Err(_) => EngineCommand { program: "motor-inexistente".into(), prefix_args: vec![], env: vec![] },
     }
 }
 
@@ -101,7 +101,7 @@ fn library_project_and_setlist_commands() {
 
 #[test]
 fn export_errors_are_reported() {
-    let c = setup(EngineCommand { program: "motor-inexistente".into(), prefix_args: vec![] });
+    let c = setup(EngineCommand { program: "motor-inexistente".into(), prefix_args: vec![], env: vec![] });
     call(&c, "rescan", json!({})).unwrap();
     let id = call(&c, "list_songs", json!({"query": {}})).unwrap()[0]["id"].as_str().unwrap().to_string();
     let out = c.dir.path().join("x.txt");
@@ -151,7 +151,7 @@ shutil.copy(r"{}", dst)
 print(json.dumps({{"event": "done", "file": f, "output": dst}}), flush=True)
 "#, fixture().display())).unwrap();
     let py = if cfg!(windows) { "python" } else { "python3" };
-    let c = setup(EngineCommand { program: py.into(), prefix_args: vec![script.to_string_lossy().into()] });
+    let c = setup(EngineCommand { program: py.into(), prefix_args: vec![script.to_string_lossy().into()], env: vec![] });
     let outs = call(&c, "analyze_files", json!({"files": ["cancion.mp3"],
         "options": {"lyrics": false, "language": null, "meter": null, "embedAudio": false},
         "onEvent": "__CHANNEL__:7"})).unwrap();

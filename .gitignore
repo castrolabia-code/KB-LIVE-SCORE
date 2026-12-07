@@ -17,3 +17,5 @@ engine/bench/corpus_private/
 
 # Tauri: esquemas generados en cada compilación
 desktop/src-tauri/gen/schemas/
+desktop/engine-dist/
+desktop/engine-smoke/

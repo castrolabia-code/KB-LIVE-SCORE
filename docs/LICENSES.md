@@ -26,6 +26,16 @@ Actualizar esta tabla al agregar cualquier dependencia (`python scripts/check_li
 | mir_eval | MIT | solo pruebas | no se distribuye |
 | pytest | MIT | solo pruebas | no se distribuye |
 
+## Distribuido con el instalador de Windows (motor empaquetado)
+| Componente | Licencia | Cómo se incluye | Verificación |
+|---|---|---|---|
+| Python embebible (python.org) | PSF License | intérprete del motor en `engine/python` | versión y SHA-256 en `engine-manifest.json` |
+| numpy, scipy, librosa, soundfile, numba, llvmlite, scikit-learn, joblib, pooch, soxr, reportlab… | BSD/MIT/ISC/Apache; soxr LGPL-2.1 (dinámica) | `engine/python/Lib/site-packages` | `scripts/check_licenses.py` ejecutado **con el intérprete empaquetado**; lista completa en `LICENSES-engine.txt` |
+| FFmpeg (BtbN/FFmpeg-Builds, variante **lgpl**) | LGPL-2.1-or-later | `engine/ffmpeg/ffmpeg.exe`, `ffprobe.exe` como procesos separados | el empaquetado **falla** si `ffmpeg -version` muestra `--enable-gpl` o `--enable-nonfree`; fuente indicada en `ffmpeg/SOURCE.txt` |
+
+Letras (faster-whisper, ctranslate2, PyAV) **todavía no** se incluyen en el instalador: PyAV trae
+bibliotecas FFmpeg propias cuya configuración LGPL hay que verificar antes de distribuirlas.
+
 ## Herramientas externas
 | Componente | Licencia | Condición |
 |---|---|---|

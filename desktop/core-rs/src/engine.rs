@@ -33,22 +33,46 @@ pub struct AnalyzeRequest {
 }
 
 /// Cómo invocar el motor: ejecutable empaquetado o `python -m kbls_engine.cli` en desarrollo.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct EngineCommand {
     pub program: PathBuf,
     pub prefix_args: Vec<String>,
+    /// Variables de entorno extra para el proceso (p. ej. `KBLS_FFMPEG_DIR` del motor empaquetado).
+    pub env: Vec<(String, String)>,
 }
 
 impl EngineCommand {
     pub fn discover(bundled: Option<&Path>) -> Self {
         if let Some(b) = bundled.filter(|b| b.exists()) {
-            return Self { program: b.to_path_buf(), prefix_args: vec![] };
+            return Self { program: b.to_path_buf(), ..Default::default() };
         }
         if let Ok(p) = std::env::var("KBLS_ENGINE") {
-            return Self { program: p.into(), prefix_args: vec![] };
+            return Self { program: p.into(), ..Default::default() };
         }
         let py = std::env::var("KBLS_PYTHON").unwrap_or_else(|_| if cfg!(windows) { "python".into() } else { "python3".into() });
-        Self { program: py.into(), prefix_args: vec!["-m".into(), "kbls_engine.cli".into()] }
+        Self::python(py.into())
+    }
+
+    /// Motor como módulo de un intérprete Python.
+    pub fn python(interpreter: PathBuf) -> Self {
+        Self { program: interpreter, prefix_args: vec!["-m".into(), "kbls_engine.cli".into()], env: vec![] }
+    }
+
+    /// Motor empaquetado con la app: `<recursos>/engine/python/python(.exe)` (Python embebible)
+    /// y `<recursos>/engine/ffmpeg/` (FFmpeg LGPL). Devuelve `None` si no está.
+    pub fn bundled_python(engine_dir: &Path) -> Option<Self> {
+        let exe = engine_dir.join("python").join(if cfg!(windows) { "python.exe" } else { "bin/python3" });
+        if !exe.exists() {
+            return None;
+        }
+        let mut c = Self::python(exe);
+        // aislado del Python del usuario: no lee paquetes de usuario ni PYTHONPATH externo
+        c.prefix_args.insert(0, "-I".into());
+        let ff = engine_dir.join("ffmpeg");
+        if ff.is_dir() {
+            c.env.push(("KBLS_FFMPEG_DIR".into(), ff.to_string_lossy().into()));
+        }
+        Some(c)
     }
 
     fn analyze_args(&self, r: &AnalyzeRequest) -> Vec<String> {
@@ -84,7 +108,8 @@ impl EngineCommand {
     fn run(&self, args: Vec<String>) -> Result<()> {
         let mut a = self.prefix_args.clone();
         a.extend(args);
-        let out = hidden(Command::new(&self.program)).args(a).env("PYTHONIOENCODING", "utf-8").output()
+        let out = hidden(Command::new(&self.program)).args(a).env("PYTHONIOENCODING", "utf-8")
+            .envs(self.env.iter().map(|(k, v)| (k, v))).output()
             .map_err(|e| Error::Engine(format!("No se pudo iniciar el motor: {e}")))?;
         if !out.status.success() {
             let err = String::from_utf8_lossy(&out.stderr);
@@ -113,6 +138,7 @@ pub fn run_analysis(cmd: &EngineCommand, req: &AnalyzeRequest, cancel: Arc<Atomi
         .args(cmd.analyze_args(req))
         .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped())
         .env("PYTHONIOENCODING", "utf-8")
+        .envs(cmd.env.iter().map(|(k, v)| (k, v)))
         .spawn()
         .map_err(|e| Error::Engine(format!("No se pudo iniciar el motor de análisis: {e}")))?;
     let stdout = child.stdout.take().expect("stdout");

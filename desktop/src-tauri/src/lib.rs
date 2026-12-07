@@ -63,11 +63,19 @@ fn find_whisper_model<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
     cand.filter(|p| p.join("model.bin").exists())
 }
 
-/// Motor: ejecutable empaquetado en recursos (`engine/kbls-engine[.exe]`), o variables de entorno.
+/// Motor: el empaquetado con la app (Python embebible + FFmpeg LGPL en `<recursos>/engine`);
+/// si no está (desarrollo), `KBLS_ENGINE` / `KBLS_PYTHON` / python del PATH.
 fn find_engine<R: Runtime>(app: &AppHandle<R>) -> EngineCommand {
-    let exe = if cfg!(windows) { "kbls-engine.exe" } else { "kbls-engine" };
-    let bundled = app.path().resource_dir().ok().map(|d| d.join("engine").join(exe));
-    EngineCommand::discover(bundled.as_deref())
+    if std::env::var("KBLS_PYTHON").is_err() && std::env::var("KBLS_ENGINE").is_err() {
+        if let Some(mut c) = app.path().resource_dir().ok().and_then(|d| EngineCommand::bundled_python(&d.join("engine"))) {
+            // numba (usado por librosa) escribe caché: a la carpeta de caché del usuario, no a la de instalación
+            if let Ok(cache) = app.path().app_cache_dir() {
+                c.env.push(("NUMBA_CACHE_DIR".into(), cache.join("numba").to_string_lossy().into()));
+            }
+            return c;
+        }
+    }
+    EngineCommand::discover(None)
 }
 
 fn lock(state: &AppState) -> CmdResult<std::sync::MutexGuard<'_, Library>> {

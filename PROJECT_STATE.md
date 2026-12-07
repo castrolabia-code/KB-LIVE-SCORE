@@ -45,8 +45,9 @@ Probado **en Linux** (no equivale a Windows):
 **No verificado / pendiente en la app:**
 - **Windows real** (WebView2): CI compila y prueba en `windows-latest`, pero nadie abrió la app en Windows todavía.
 - Reproducción de audio: en Linux no reproduce (falta el complemento GStreamer de Tauri para `asset://`); en Windows sin probar.
-- Motor **no empaquetado**: el instalador de prueba requiere Python 3.12 + `pip install kbls-engine` en el equipo
-  (`KBLS_PYTHON`). Empaquetarlo (Python embebible, licencia PSF) es el siguiente paso.
+- Motor empaquetado (Python embebible + FFmpeg LGPL) en el instalador de CI: se verifica en `windows-latest`
+  (prueba de humo del paquete + instalación silenciosa + análisis/PDF desde la carpeta instalada). Sigue sin
+  probarse abriendo la app en un PC Windows real. Letras (faster-whisper) aún no incluidas en el instalador.
 - Modelo Whisper: la app lo busca en `%APPDATA%/com.castrolabs.kblivescore/models/whisper` o `KBLS_WHISPER_MODEL`; sin instalador de modelos.
 - Importación por diálogo/arrastrar y exportación por diálogo de guardado: cubiertas por pruebas de comandos, no por clic en la ventana.
 - Firma de código, detección automática de idioma de la UI en Windows, opciones de diseño PDF en la UI, PNG.

@@ -152,7 +152,7 @@ for p in (0.1,0.5,1.0):
 print(json.dumps({"event":"done","file":f,"output":"/tmp/x.kbls"}),flush=True)
 "#).unwrap();
     let py = if cfg!(windows) { "python" } else { "python3" };
-    let cmd = EngineCommand { program: py.into(), prefix_args: vec![script.to_string_lossy().into()] };
+    let cmd = EngineCommand { program: py.into(), prefix_args: vec![script.to_string_lossy().into()], env: vec![] };
     let req = AnalyzeRequest { files: vec!["song.mp3".into()], out_dir: ".".into(), ..Default::default() };
     let mut evs = vec![];
     let outs = run_analysis(&cmd, &req, Arc::new(AtomicBool::new(false)), |e| evs.push(e)).unwrap();
@@ -182,13 +182,13 @@ fn engine_errors_are_reported_not_hidden() {
     let script = d.path().join("failing.py");
     std::fs::write(&script, "import sys\nprint('Traceback...', file=sys.stderr)\nprint('El repertorio está vacío', file=sys.stderr)\nsys.exit(2)\n").unwrap();
     let py = if cfg!(windows) { "python" } else { "python3" };
-    let cmd = EngineCommand { program: py.into(), prefix_args: vec![script.to_string_lossy().into()] };
+    let cmd = EngineCommand { program: py.into(), prefix_args: vec![script.to_string_lossy().into()], env: vec![] };
     let r = cmd.export_setlist(&json!({"name": "x", "items": []}), "out.pdf", "es", "light");
     match r {
         Err(kbls_core::Error::Engine(m)) => assert!(m.contains("vacío"), "{m}"),
         other => panic!("se esperaba error del motor, llegó {other:?}"),
     }
-    let missing = EngineCommand { program: "no-existe-kbls-engine".into(), prefix_args: vec![] };
+    let missing = EngineCommand { program: "no-existe-kbls-engine".into(), prefix_args: vec![], env: vec![] };
     assert!(matches!(missing.export("a.kbls", "txt", "o.txt", 0, "es"), Err(kbls_core::Error::Engine(_))));
 }
 
@@ -203,7 +203,7 @@ fn real_engine_exports_song_and_setlist() {
     use kbls_core::engine::*;
     let fx = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/demo.kbls");
     let d = tempfile::tempdir().unwrap();
-    let cmd = EngineCommand { program: py.into(), prefix_args: vec!["-m".into(), "kbls_engine.cli".into()] };
+    let cmd = EngineCommand { program: py.into(), prefix_args: vec!["-m".into(), "kbls_engine.cli".into()], env: vec![] };
     let txt = d.path().join("s.txt");
     cmd.export(&fx.to_string_lossy(), "txt", &txt.to_string_lossy(), 2, "es").unwrap();
     let t = std::fs::read_to_string(&txt).unwrap();
@@ -212,4 +212,35 @@ fn real_engine_exports_song_and_setlist() {
     let spec = json!({"name": "Show", "items": [{"path": fx, "block": "Tanda 1"}, {"path": fx, "transpose": 2}]});
     cmd.export_setlist(&spec, &pdf.to_string_lossy(), "es", "dark").unwrap();
     assert!(std::fs::read(&pdf).unwrap().starts_with(b"%PDF"));
+}
+
+#[test]
+fn bundled_engine_layout_is_discovered_and_isolated() {
+    use kbls_core::engine::EngineCommand;
+    let d = tempfile::tempdir().unwrap();
+    let eng = d.path().join("engine");
+    assert!(EngineCommand::bundled_python(&eng).is_none(), "sin motor empaquetado no se inventa uno");
+    let exe = eng.join("python").join(if cfg!(windows) { "python.exe" } else { "bin/python3" });
+    std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
+    std::fs::create_dir_all(eng.join("ffmpeg")).unwrap();
+    // intérprete real en la ruta empaquetada (copia en Windows, enlace en Unix)
+    let real = std::env::var("KBLS_TEST_PYTHON").ok();
+    match &real {
+        #[cfg(unix)]
+        Some(py) => std::os::unix::fs::symlink(py, &exe).unwrap(),
+        #[cfg(windows)]
+        Some(_) => std::fs::write(&exe, b"").unwrap(),
+        None => std::fs::write(&exe, b"").unwrap(),
+    }
+    let c = EngineCommand::bundled_python(&eng).unwrap();
+    assert_eq!(c.program, exe);
+    assert_eq!(c.prefix_args, vec!["-I", "-m", "kbls_engine.cli"]);
+    assert!(c.env.iter().any(|(k, v)| k == "KBLS_FFMPEG_DIR" && v.ends_with("ffmpeg")));
+    #[cfg(unix)]
+    if real.is_some() {
+        let fx = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/demo.kbls");
+        let out = d.path().join("o.txt");
+        c.export(&fx.to_string_lossy(), "txt", &out.to_string_lossy(), 0, "en").unwrap();
+        assert!(std::fs::read_to_string(out).unwrap().contains("Am"));
+    }
 }
