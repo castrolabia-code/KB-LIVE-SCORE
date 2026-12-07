@@ -19,7 +19,8 @@ completa antes de usar los datos. Escritura atómica (temporal + reemplazo).
   "format": "kbls", "schemaVersion": 1,
   "id": "uuid", "createdAt": "ISO-8601 UTC", "modifiedAt": "…",
   "metadata": {"title": "", "artist": "", "album": "", "genre": "", "tags": [], "favorite": false, "durationSec": 0},
-  "source": {"fileName": "", "sha256": "", "sizeBytes": 0, "codec": "", "sampleRate": 0, "channels": 0, "embedded": false},
+  "source": {"fileName": "", "sha256": "", "sizeBytes": 0, "codec": "", "sampleRate": 0, "channels": 0, "embedded": false,
+             "originalPath": "C:/…/cancion.mp3"},  // solo local: la sincronización no la envía
   "analysis": {               // resultado crudo del motor (solo lectura)
     "engine": "kbls-engine", "engineVersion": "0.1.0", "analyzedAt": "…",
     "tempo": {"bpm": 100, "confidence": 0.96, "changes": [{"time": 0.0, "bpm": 100}]},
@@ -27,7 +28,8 @@ completa antes de usar los datos. Escritura atómica (temporal + reemplazo).
     "key": {"tonic": "A", "mode": "minor", "confidence": 0.7, "modulations": [{"time": 0, "tonic": "A", "mode": "minor", "confidence": 0.6}]},
     "beats": [0.02, 0.62], "beatInBar": [1, 2],
     "lyrics": {"language": "es", "languageProbability": 0.98, "source": "asr", "uncertainLines": 1},
-    "timings": {"rhythm": 1.2}
+    "timings": {"rhythm": 1.2},
+    "warnings": ["lyrics_model_missing"]   // avisos para el usuario (opcional; códigos estables)
   },
   "versions": [ VERSION, … ],   // la primera ("Original") es readOnly
   "activeVersionId": "v_…",

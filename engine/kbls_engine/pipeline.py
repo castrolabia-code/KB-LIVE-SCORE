@@ -85,7 +85,9 @@ def analyze_file(path: str | Path, opts: AnalyzeOptions | None = None, progress:
                              "durationSec": round(info.duration_sec or len(y) / ANALYSIS_SR, 3)})
     proj["source"] = {"fileName": info.file_name, "sha256": info.sha256, "sizeBytes": info.size_bytes,
                       "codec": info.codec, "sampleRate": info.sample_rate, "channels": info.channels,
-                      "embedded": False}
+                      "embedded": False,
+                      # ruta local del audio original para reproducirlo en este equipo (no se sincroniza)
+                      "originalPath": str(Path(path).resolve())}
     return analyze_signal(y, ANALYSIS_SR, proj, opts, report, cancel)
 
 
@@ -120,6 +122,10 @@ def analyze_signal(y: np.ndarray, sr: int, proj: dict, opts: AnalyzeOptions, rep
 
     # --- Letra
     lyrics = LyricsResult(None, 0.0, [], "none")
+    warnings: list[str] = []
+    if opts.lyrics and opts.transcriber is None:
+        # Se pidió letra pero no hay modelo de reconocimiento instalado: se informa, no se inventa.
+        warnings.append("lyrics_model_missing")
     t = time.perf_counter()
     if opts.lyrics or opts.user_lyrics:
         report("lyrics")
@@ -231,6 +237,7 @@ def analyze_signal(y: np.ndarray, sr: int, proj: dict, opts: AnalyzeOptions, rep
         "lyrics": {"language": lyrics.language, "languageProbability": round(lyrics.language_probability, 3),
                    "source": lyrics.source, "uncertainLines": sum(1 for ln in lyric_lines if ln["uncertain"])},
         "timings": {k: round(v, 2) for k, v in opts.timings.items()},
+        "warnings": warnings,
     }
     report("layout", 1.0)
     return proj

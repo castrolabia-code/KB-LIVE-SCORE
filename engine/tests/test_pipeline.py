@@ -76,3 +76,23 @@ def test_analyze_file_wav_and_cancel(tmp_path, pop):
     tok.cancel()
     with pytest.raises(Cancelled):
         analyze_file(wav, AnalyzeOptions(lyrics=False), cancel=tok)
+
+
+def test_cli_reports_missing_lyrics_model_and_never_overwrites(tmp_path, pop, capsys):
+    import soundfile as sf
+
+    from kbls_engine.cli import main
+    wav = tmp_path / "song.wav"
+    sf.write(wav, pop.y, pop.sr)
+    out = tmp_path / "lib"
+    out.mkdir()
+    # Se pide letra (por defecto) sin modelo instalado: el proyecto lo declara, no inventa texto.
+    assert main(["analyze", str(wav), "-o", str(out), "--jsonl"]) == 0
+    assert main(["analyze", str(wav), "-o", str(out), "--jsonl", "--no-lyrics"]) == 0
+    events = [json.loads(ln) for ln in capsys.readouterr().out.splitlines() if ln.startswith("{")]
+    done = [e["output"] for e in events if e["event"] == "done"]
+    assert len(done) == 2 and done[0] != done[1]  # segundo análisis no pisa el primero
+    p1, p2 = kbls.load(done[0]), kbls.load(done[1])
+    assert p1["analysis"]["warnings"] == ["lyrics_model_missing"]
+    assert p1["analysis"]["lyrics"]["source"] == "none"
+    assert p2["analysis"]["warnings"] == []

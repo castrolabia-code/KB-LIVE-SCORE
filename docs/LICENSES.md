@@ -22,6 +22,7 @@ Actualizar esta tabla al agregar cualquier dependencia (`python scripts/check_li
 | tokenizers, huggingface-hub | Apache-2.0 | dependencia de faster-whisper | descarga de modelos solo en instalación; `local_files_only=True` en ejecución |
 | onnxruntime | MIT | dependencia de VAD de faster-whisper | |
 | reportlab | BSD | PDF | |
+| pypdf | BSD-3-Clause | Solo pruebas (lectura de texto de PDFs generados) | No se distribuye |
 | mir_eval | MIT | solo pruebas | no se distribuye |
 | pytest | MIT | solo pruebas | no se distribuye |
 

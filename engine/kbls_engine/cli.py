@@ -38,11 +38,70 @@ def main(argv=None) -> int:
     e.add_argument("--transpose", type=int, default=0)
     e.add_argument("--prefer", choices=["auto", "sharp", "flat"], default="auto")
     e.add_argument("--lang", choices=["es", "en"], default="es")
+    _pdf_args(e)
+    s = sub.add_parser("export-setlist", help="PDF de un repertorio completo (índice, marcadores, tandas)")
+    s.add_argument("spec", help="JSON: {name, items:[{path, versionId?, transpose?, block?}]}")
+    s.add_argument("-o", "--output", required=True)
+    s.add_argument("--lang", choices=["es", "en"], default="es")
+    _pdf_args(s)
     args = ap.parse_args(argv)
 
     if args.cmd == "analyze":
         return _analyze(args)
+    if args.cmd == "export-setlist":
+        return _export_setlist(args)
     return _export(args)
+
+
+def _pdf_args(p) -> None:
+    p.add_argument("--theme", choices=["light", "dark"], default="light")
+    p.add_argument("--page-size", choices=["A4", "letter"], default="A4")
+    p.add_argument("--columns", type=int, choices=[1, 2], default=1)
+    p.add_argument("--font-size", type=float, default=13)
+
+
+def _pdf_options(args):
+    from kbls_engine.export.pdf import PdfOptions
+    from reportlab.lib.pagesizes import A4, letter
+    return PdfOptions(page_size=A4 if args.page_size == "A4" else letter, theme=args.theme, columns=args.columns,
+                      lyric_size=args.font_size, chord_size=args.font_size, lang=args.lang)
+
+
+def _with_version(proj: dict, version_id: str | None, semis: int, prefer: str = "auto") -> dict:
+    """Activa la versión pedida (si existe) y, si se pide, agrega una versión transportada."""
+    from kbls_engine.export import text
+    if version_id and any(v["id"] == version_id for v in proj["versions"]):
+        proj["activeVersionId"] = version_id
+    if semis or prefer != "auto":
+        v = text.get_version(proj)
+        nv = text.transposed_version(v, semis, prefer)
+        nv["id"] = v["id"] + "_t"
+        nv["name"] = f"{v['name']} ({nv['key']['tonic']})"
+        nv["readOnly"] = False
+        nv["basedOn"] = v["id"]
+        proj["versions"].append(nv)
+        proj["activeVersionId"] = nv["id"]
+    return proj
+
+
+def _export_setlist(args) -> int:
+    from kbls_engine.export.pdf import song_pdf
+    from kbls_engine.project import kbls
+    spec = json.loads(Path(args.spec).read_text("utf-8"))
+    items = spec.get("items") or []
+    if not items:
+        print("El repertorio está vacío", file=sys.stderr)
+        return 2
+    projects, blocks = [], []
+    for i, it in enumerate(items):
+        proj = _with_version(kbls.load(it["path"]), it.get("versionId"), int(it.get("transpose") or 0))
+        if it.get("block"):
+            blocks.append((str(it["block"]), i))
+        projects.append(proj)
+    out = Path(args.output)
+    song_pdf(projects, out, _pdf_options(args), setlist_name=str(spec.get("name") or "Repertorio"), blocks=blocks)
+    print(f"OK -> {out}")
+    return 0
 
 
 def _analyze(args) -> int:
@@ -66,7 +125,7 @@ def _analyze(args) -> int:
             opts = AnalyzeOptions(lyrics=not args.no_lyrics, language=args.language, user_lyrics=user_lyrics,
                                   meter_hint=meter, transcriber=transcriber)
             proj = analyze_file(audio, opts, prog, token)
-            out = Path(args.out_dir) / (Path(audio).stem + ".kbls")
+            out = _unique_path(Path(args.out_dir), Path(audio).stem)
             kbls.save(proj, out, audio if args.embed_audio else None)
             if args.jsonl:
                 _emit({"event": "done", "file": audio, "output": str(out)})
@@ -84,19 +143,20 @@ def _analyze(args) -> int:
     return 1 if failures else 0
 
 
+def _unique_path(folder: Path, stem: str) -> Path:
+    """No sobrescribe proyectos existentes (p. ej. ya editados): agrega " (2)", " (3)"…"""
+    out = folder / f"{stem}.kbls"
+    n = 2
+    while out.exists():
+        out = folder / f"{stem} ({n}).kbls"
+        n += 1
+    return out
+
+
 def _export(args) -> int:
     from kbls_engine.export import text
     from kbls_engine.project import kbls
-    proj = kbls.load(args.project)
-    if args.transpose or args.prefer != "auto":
-        v = text.get_version(proj)
-        nv = text.transposed_version(v, args.transpose, args.prefer)
-        nv["id"] = v["id"] + "_t"
-        nv["name"] = f"{v['name']} ({nv['key']['tonic']})"
-        nv["readOnly"] = False
-        nv["basedOn"] = v["id"]
-        proj["versions"].append(nv)
-        proj["activeVersionId"] = nv["id"]
+    proj = _with_version(kbls.load(args.project), None, args.transpose, args.prefer)
     out = Path(args.output)
     if args.format == "txt":
         out.write_text(text.to_text(proj, lang=args.lang), "utf-8")
@@ -106,7 +166,7 @@ def _export(args) -> int:
         out.write_text(kbls.dumps_json(proj), "utf-8")
     else:
         from kbls_engine.export.pdf import song_pdf
-        song_pdf([proj], out, lang=args.lang)
+        song_pdf([proj], out, _pdf_options(args))
     print(f"OK -> {out}")
     return 0
 

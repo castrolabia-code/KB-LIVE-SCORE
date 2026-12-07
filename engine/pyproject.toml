@@ -18,7 +18,7 @@ dependencies = [
 [project.optional-dependencies]
 lyrics = ["faster-whisper>=1.0"]
 pdf = ["reportlab>=4.0"]
-dev = ["pytest>=7", "mir_eval>=0.7", "reportlab>=4.0"]
+dev = ["pytest>=7", "mir_eval>=0.7", "reportlab>=4.0", "pypdf>=4"]
 
 [project.scripts]
 kbls-engine = "kbls_engine.cli:main"
