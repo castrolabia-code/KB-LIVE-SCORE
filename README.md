@@ -8,7 +8,7 @@ y lo lleva al escenario en Android.
 > Estado: desarrollo temprano. El **motor de análisis** funciona y está probado; las aplicaciones
 > Windows y Android todavía no existen. Ver [PROJECT_STATE.md](PROJECT_STATE.md).
 
-## Motor (Windows / Linux, Python ≥ 3.10, FFmpeg en el PATH)
+## Motor (Windows / Linux, Python ≥ 3.12, FFmpeg en el PATH)
 ```bash
 cd engine
 pip install -e ".[pdf,lyrics]"
