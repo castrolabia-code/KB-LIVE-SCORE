@@ -10,3 +10,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · Versiona
 - Banco de pruebas sintético, 80 pruebas automáticas, CI Linux + Windows, verificación de licencias.
 - Investigación tecnológica, inventario de licencias, ADR 0001–0003.
 - `desktop/`: núcleo TypeScript de transporte validado con `spec/fixtures/transpose_cases.json`; CI Linux + Windows.
+- `desktop/core-rs`: paquetes `.kbls`, biblioteca SQLite (FTS5), repertorios, ejecutor del motor.
+- `desktop/src-tauri` + React: biblioteca, editor de cifrado, versiones, transporte, reproductor con bucle y
+  velocidad, cola de importación, repertorios con tandas y versión por canción, exportaciones; ES/EN; paleta CASTRO LABS.
+- Motor: comando `export-setlist`; opciones de PDF (tema, página, columnas, tamaño) en la CLI; `source.originalPath`;
+  aviso `lyrics_model_missing`.
+- CI de escritorio: pruebas Rust (con motor real) y artefacto de instalador Windows **de prueba**, sin firmar.
+### Fixed
+- El análisis ya no sobrescribe un `.kbls` existente con el mismo nombre (crea "nombre (2).kbls").

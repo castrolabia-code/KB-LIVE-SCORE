@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 const es = {
   library: "Biblioteca", setlists: "Repertorios", search: "Buscar título, artista, etiqueta…", import: "Importar audio",
   favorites: "Favoritos", all: "Todas", key: "Tonalidad", tempo: "Tempo", meter: "Compás", transpose: "Transportar",
-  versions: "Versiones", activeVersion: "Versión activa", original: "Original", undo: "Deshacer", redo: "Rehacer", saved: "Guardado", saving: "Guardando…",
+  versions: "Versiones", activeVersion: "Versión activa", unreadable: "Archivos que no se pudieron leer", lyricsModelMissing: "Letra no transcripta: no hay modelo de reconocimiento instalado.", original: "Original", undo: "Deshacer", redo: "Rehacer", saved: "Guardado", saving: "Guardando…",
   unsaved: "Sin guardar", lowConfidence: "Resultados a revisar", suggested: "sugerida", confirm: "Confirmar",
   sectionTypes: { intro: "Introducción", verse: "Estrofa", prechorus: "Preestribillo", chorus: "Estribillo", bridge: "Puente",
     interlude: "Interludio", solo: "Solo", break: "Corte", outro: "Final", section: "Sección", tag: "Tag", coda: "Coda" },
@@ -26,7 +26,7 @@ type Dict = { [K in keyof typeof es]: (typeof es)[K] extends string ? string : {
 const en: Dict = {
   library: "Library", setlists: "Setlists", search: "Search title, artist, tag…", import: "Import audio",
   favorites: "Favorites", all: "All", key: "Key", tempo: "Tempo", meter: "Time", transpose: "Transpose",
-  versions: "Versions", activeVersion: "Active version", original: "Original", undo: "Undo", redo: "Redo", saved: "Saved", saving: "Saving…",
+  versions: "Versions", activeVersion: "Active version", unreadable: "Files that could not be read", lyricsModelMissing: "Lyrics not transcribed: no speech-recognition model installed.", original: "Original", undo: "Undo", redo: "Redo", saved: "Saved", saving: "Saving…",
   unsaved: "Unsaved", lowConfidence: "Results to review", suggested: "suggested", confirm: "Confirm",
   sectionTypes: { intro: "Intro", verse: "Verse", prechorus: "Pre-chorus", chorus: "Chorus", bridge: "Bridge",
     interlude: "Interlude", solo: "Solo", break: "Break", outro: "Outro", section: "Section", tag: "Tag", coda: "Coda" },

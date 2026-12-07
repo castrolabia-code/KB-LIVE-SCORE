@@ -13,11 +13,17 @@
   color: var(--text);
   background: var(--graphite);
   font-size: 15px;
+  color-scheme: dark;
+  accent-color: var(--teal);
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
 button, select, input { font: inherit; color: var(--text); background: var(--steel-2); border: 1px solid #3b4352; border-radius: 6px; padding: 4px 9px; }
 button { cursor: pointer; }
+select { appearance: none; -webkit-appearance: none; padding-right: 24px; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 13px) 55%, calc(100% - 8px) 55%; background-size: 5px 5px; background-repeat: no-repeat; }
+select option { background: var(--steel); color: var(--text); }
 button:hover:not(:disabled) { border-color: var(--teal-2); }
 button:disabled { opacity: .4; cursor: default; }
 button.primary { background: var(--teal); border-color: var(--teal); font-weight: 600; }

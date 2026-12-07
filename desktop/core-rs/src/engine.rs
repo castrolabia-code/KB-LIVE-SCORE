@@ -68,12 +68,28 @@ impl EngineCommand {
     }
 
     pub fn export(&self, project: &str, format: &str, output: &str, transpose: i32, lang: &str) -> Result<()> {
+        self.run(vec!["export".into(), project.into(), "--format".into(), format.into(), "-o".into(), output.into(),
+                      "--transpose".into(), transpose.to_string(), "--lang".into(), lang.into()])
+    }
+
+    /// PDF de repertorio. `spec` = `{name, items:[{path, versionId?, transpose?, block?}]}` (ver CLI `export-setlist`).
+    pub fn export_setlist(&self, spec: &serde_json::Value, output: &str, lang: &str, theme: &str) -> Result<()> {
+        let mut f = tempfile::Builder::new().prefix("kbls-setlist-").suffix(".json").tempfile()?;
+        std::io::Write::write_all(&mut f, serde_json::to_string(spec)?.as_bytes())?;
+        let spec_path = f.path().to_string_lossy().to_string();
+        self.run(vec!["export-setlist".into(), spec_path, "-o".into(), output.into(), "--lang".into(), lang.into(),
+                      "--theme".into(), theme.into()])
+    }
+
+    fn run(&self, args: Vec<String>) -> Result<()> {
         let mut a = self.prefix_args.clone();
-        a.extend(["export".into(), project.into(), "--format".into(), format.into(), "-o".into(), output.into(),
-                  "--transpose".into(), transpose.to_string(), "--lang".into(), lang.into()]);
-        let out = hidden(Command::new(&self.program)).args(a).output()?;
+        a.extend(args);
+        let out = hidden(Command::new(&self.program)).args(a).env("PYTHONIOENCODING", "utf-8").output()
+            .map_err(|e| Error::Engine(format!("No se pudo iniciar el motor: {e}")))?;
         if !out.status.success() {
-            return Err(Error::Engine(String::from_utf8_lossy(&out.stderr).chars().take(800).collect()));
+            let err = String::from_utf8_lossy(&out.stderr);
+            let last = err.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("error desconocido");
+            return Err(Error::Engine(last.chars().take(800).collect()));
         }
         Ok(())
     }

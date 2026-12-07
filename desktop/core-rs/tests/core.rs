@@ -174,3 +174,42 @@ fn real_engine_output_loads_and_indexes() {
     assert!((s.bpm - 100.0).abs() < 1.0);
     assert!(p["versions"][0]["sections"].as_array().unwrap().len() >= 5);
 }
+
+#[test]
+fn engine_errors_are_reported_not_hidden() {
+    use kbls_core::engine::*;
+    let d = tempfile::tempdir().unwrap();
+    let script = d.path().join("failing.py");
+    std::fs::write(&script, "import sys\nprint('Traceback...', file=sys.stderr)\nprint('El repertorio está vacío', file=sys.stderr)\nsys.exit(2)\n").unwrap();
+    let py = if cfg!(windows) { "python" } else { "python3" };
+    let cmd = EngineCommand { program: py.into(), prefix_args: vec![script.to_string_lossy().into()] };
+    let r = cmd.export_setlist(&json!({"name": "x", "items": []}), "out.pdf", "es", "light");
+    match r {
+        Err(kbls_core::Error::Engine(m)) => assert!(m.contains("vacío"), "{m}"),
+        other => panic!("se esperaba error del motor, llegó {other:?}"),
+    }
+    let missing = EngineCommand { program: "no-existe-kbls-engine".into(), prefix_args: vec![] };
+    assert!(matches!(missing.export("a.kbls", "txt", "o.txt", 0, "es"), Err(kbls_core::Error::Engine(_))));
+}
+
+/// Integración con el motor Python real. Se ejecuta solo si `KBLS_TEST_PYTHON` apunta a un
+/// intérprete con `kbls_engine` instalado (en CI se configura; localmente es opcional).
+#[test]
+fn real_engine_exports_song_and_setlist() {
+    let Ok(py) = std::env::var("KBLS_TEST_PYTHON") else {
+        eprintln!("KBLS_TEST_PYTHON no definido: se omite la integración con el motor real");
+        return;
+    };
+    use kbls_core::engine::*;
+    let fx = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/demo.kbls");
+    let d = tempfile::tempdir().unwrap();
+    let cmd = EngineCommand { program: py.into(), prefix_args: vec!["-m".into(), "kbls_engine.cli".into()] };
+    let txt = d.path().join("s.txt");
+    cmd.export(&fx.to_string_lossy(), "txt", &txt.to_string_lossy(), 2, "es").unwrap();
+    let t = std::fs::read_to_string(&txt).unwrap();
+    assert!(t.contains("Bm"), "transporte +2 de Am debe dar Bm:\n{t}");
+    let pdf = d.path().join("set.pdf");
+    let spec = json!({"name": "Show", "items": [{"path": fx, "block": "Tanda 1"}, {"path": fx, "transpose": 2}]});
+    cmd.export_setlist(&spec, &pdf.to_string_lossy(), "es", "dark").unwrap();
+    assert!(std::fs::read(&pdf).unwrap().starts_with(b"%PDF"));
+}

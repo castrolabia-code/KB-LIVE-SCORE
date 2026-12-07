@@ -14,3 +14,6 @@ local.properties
 .env
 engine/bench/out/
 engine/bench/corpus_private/
+
+# Tauri: esquemas generados en cada compilación
+desktop/src-tauri/gen/schemas/

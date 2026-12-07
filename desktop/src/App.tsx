@@ -34,6 +34,14 @@ export function App() {
     try { setSongs(await backend.listSongs({ text: query || undefined, favorite: favOnly || undefined })); } catch (e) { err(String(e)); }
   }, [query, favOnly, err]);
   useEffect(() => { void refresh(); }, [refresh]);
+  // Al iniciar: sincroniza el índice con la carpeta de la biblioteca e informa archivos ilegibles.
+  useEffect(() => {
+    if (backend.demo) return;
+    backend.rescan().then((r) => {
+      if (r.errors.length) err(`${t.unreadable}: ${r.errors.map(([f, m]) => `${f.split(/[\\/]/).pop()} (${m})`).join("; ")}`);
+      void refresh();
+    }).catch((e) => err(String(e)));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const open = async (id: string) => {
     try {
@@ -111,7 +119,7 @@ export function App() {
             <button onClick={() => { localStorage.removeItem(BACKUP(project.id)); setRecover(null); }}>Descartar</button></div>}
           <div className="song-head">
             <h1>{project.metadata.title}</h1>
-            <div className="meta">{project.metadata.artist} · <b>{v.key.tonic}{v.key.mode === "minor" ? "m" : ""}</b> · {Math.round(v.bpm)} BPM · {v.meter.join("/")} · <span className="muted">{v.name}</span></div>
+            <div className="meta">{project.metadata.artist && <>{project.metadata.artist} · </>}<b>{v.key.tonic}{v.key.mode === "minor" ? "m" : ""}</b> · {Math.round(v.bpm)} BPM · {v.meter.join("/")} · <span className="muted">{v.name}</span></div>
           </div>
           <Chart project={project} version={v} currentBar={currentBar} fontScale={scale} onChange={change} onError={err}
             onSeekBar={(bar) => setSeek({ t: v.bars[bar]?.start ?? 0, n: Date.now() })} />

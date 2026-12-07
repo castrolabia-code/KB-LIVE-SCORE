@@ -47,6 +47,7 @@ export function Properties({ project, version, onChange, onError, onExport }: {
     {a && a.key?.modulations?.length > 1 && <div className="muted small">Mod.: {a.key.modulations.map((m: { tonic: string; mode: string }) => m.tonic + (m.mode === "minor" ? "m" : "")).join(" → ")}</div>}
     <div className="muted small">{version.key.tonic} {mode}</div>
 
+    {a?.warnings?.includes("lyrics_model_missing") && <div className="review">ⓘ {t.lyricsModelMissing}</div>}
     {low > 0 && <div className="review">⚠ {t.lowConfidence}: <b>{low}</b></div>}
 
     <h4>{t.transpose}</h4>
