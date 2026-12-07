@@ -7,7 +7,7 @@
 |---|---|
 | 0 Investigación y viabilidad | **En curso** — licencias auditadas, arquitectura decidida, PoC del motor funcionando; falta corpus real y medición de Whisper/Demucs/Beat This! |
 | 1 Motor musical | **Parcial** — pipeline completo funcionando y probado con audio sintético |
-| 2 Windows | No iniciada |
+| 2 Windows | Iniciada: núcleo TypeScript de transporte (`desktop/src/core`, 35 pruebas con los casos compartidos); UI Tauri no iniciada |
 | 3 Biblioteca/repertorios | Parcial: PDF de repertorio (motor) listo; base de datos no iniciada |
 | 4 Android | No iniciada |
 | 5 Sincronización | Diseño (ADR-0003) |
