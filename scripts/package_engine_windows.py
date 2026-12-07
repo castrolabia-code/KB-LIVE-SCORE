@@ -28,7 +28,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "desktop" / "engine-dist"
 FFMPEG_REPO = "BtbN/FFmpeg-Builds"  # compilaciones automáticas; variante "lgpl" sin componentes GPL
-FFMPEG_ASSET = re.compile(r"^ffmpeg-n(\d+)\.(\d+)(\.\d+)?-latest-win64-lgpl-\d+\.\d+\.zip$")
+FFMPEG_VERSION = re.compile(r"ffmpeg-n(\d+)\.(\d+)")
 
 
 def log(msg: str) -> None:
@@ -83,10 +83,18 @@ def install_engine(manifest: dict) -> None:
 
 def ffmpeg(manifest: dict, token: str | None) -> None:
     rel = json.loads(fetch(f"https://api.github.com/repos/{FFMPEG_REPO}/releases/latest", token))
-    assets = [a for a in rel["assets"] if FFMPEG_ASSET.match(a["name"])]
+    names = [a["name"] for a in rel["assets"]]
+    # estática (no "shared"), win64, variante lgpl; preferir una versión numerada sobre "master"
+    assets = [a for a in rel["assets"] if "win64-lgpl" in a["name"] and a["name"].endswith(".zip")
+              and "shared" not in a["name"]]
     if not assets:
-        raise SystemExit("No se encontró una compilación LGPL versionada de FFmpeg para win64")
-    asset = max(assets, key=lambda a: tuple(int(x) for x in FFMPEG_ASSET.match(a["name"]).groups()[:2]))
+        raise SystemExit("No hay compilación LGPL win64 de FFmpeg. Disponibles: " + ", ".join(names))
+
+    def rank(a):
+        m = FFMPEG_VERSION.search(a["name"])
+        return (1, int(m.group(1)), int(m.group(2))) if m else (0, 0, 0)
+    asset = max(assets, key=rank)
+    log("Compilaciones LGPL win64 disponibles: " + ", ".join(a["name"] for a in assets))
     data = fetch(asset["browser_download_url"], token)
     manifest["ffmpeg"] = {"asset": asset["name"], "release": rel["tag_name"], "repo": FFMPEG_REPO,
                           "sha256": hashlib.sha256(data).hexdigest()}
