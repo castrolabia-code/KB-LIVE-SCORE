@@ -45,8 +45,10 @@ Probado **en Linux** (no equivale a Windows):
 **No verificado / pendiente en la app:**
 - **Windows real** (WebView2): CI compila y prueba en `windows-latest`, pero nadie abrió la app en Windows todavía.
 - Reproducción de audio: en Linux no reproduce (falta el complemento GStreamer de Tauri para `asset://`); en Windows sin probar.
-- Motor empaquetado (Python embebible + FFmpeg LGPL) en el instalador de CI: se verifica en `windows-latest`
-  (prueba de humo del paquete + instalación silenciosa + análisis/PDF desde la carpeta instalada). Sigue sin
+- Motor empaquetado (Python 3.12.10 embebible + FFmpeg n9.1 LGPL) en el instalador de CI: **verificado en
+  `windows-latest`** (2026-12-07): MP3 → análisis (100.0 BPM exacto) → PDF con el paquete; instalación silenciosa en
+  `%LOCALAPPDATA%\KB LIVE SCORE` y análisis/PDF desde la carpeta instalada. Motor = 607 MB sin comprimir
+  (reducir tamaño: pendiente). Sigue sin
   probarse abriendo la app en un PC Windows real. Letras (faster-whisper) aún no incluidas en el instalador.
 - Modelo Whisper: la app lo busca en `%APPDATA%/com.castrolabs.kblivescore/models/whisper` o `KBLS_WHISPER_MODEL`; sin instalador de modelos.
 - Importación por diálogo/arrastrar y exportación por diálogo de guardado: cubiertas por pruebas de comandos, no por clic en la ventana.
