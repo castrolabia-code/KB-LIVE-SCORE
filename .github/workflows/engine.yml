@@ -1,0 +1,61 @@
+name: engine
+
+on:
+  push:
+    paths: ["engine/**", "spec/**", "scripts/**", ".github/workflows/engine.yml"]
+  pull_request:
+    paths: ["engine/**", "spec/**", "scripts/**", ".github/workflows/engine.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11", "3.12"]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - name: FFmpeg (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: FFmpeg (Windows)
+        if: runner.os == 'Windows'
+        run: choco install ffmpeg -y --no-progress
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,lyrics]" ruff
+      - name: Lint
+        run: ruff check kbls_engine tests bench --select F,E9
+      - name: Tests
+        run: python -m pytest -q
+      - name: Benchmark (synthetic)
+        run: python bench/evaluate.py --out bench/out/results-${{ matrix.os }}-${{ matrix.python }}.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bench-${{ matrix.os }}-${{ matrix.python }}
+          path: engine/bench/out/
+
+  licenses:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check dependency licenses in a clean venv
+        run: |
+          python -m venv /tmp/v
+          /tmp/v/bin/pip install -q ./engine[pdf,lyrics]
+          /tmp/v/bin/python scripts/check_licenses.py

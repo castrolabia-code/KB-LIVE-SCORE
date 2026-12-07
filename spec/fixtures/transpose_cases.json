@@ -1,0 +1,39 @@
+{
+  "description": "Casos de referencia de transporte. Deben pasar en Python (engine), TypeScript (desktop) y Kotlin (android). key = tonalidad DESTINO [tonica, modo] o null.",
+  "cases": [
+    {"in": "C", "semitones": 2, "prefer": "auto", "key": null, "out": "D"},
+    {"in": "Am7", "semitones": 3, "prefer": "auto", "key": ["C", "minor"], "out": "Cm7"},
+    {"in": "Am7", "semitones": 1, "prefer": "auto", "key": ["Bb", "minor"], "out": "Bbm7"},
+    {"in": "Am7", "semitones": 1, "prefer": "sharp", "key": null, "out": "A#m7"},
+    {"in": "G7", "semitones": -2, "prefer": "auto", "key": ["F", "major"], "out": "F7"},
+    {"in": "Cmaj7", "semitones": 5, "prefer": "auto", "key": ["F", "major"], "out": "Fmaj7"},
+    {"in": "C/E", "semitones": 2, "prefer": "auto", "key": ["D", "major"], "out": "D/F#"},
+    {"in": "C/E", "semitones": 3, "prefer": "auto", "key": ["Eb", "major"], "out": "Eb/G"},
+    {"in": "D/F#", "semitones": -1, "prefer": "flat", "key": null, "out": "Db/F"},
+    {"in": "F#m7b5", "semitones": 1, "prefer": "auto", "key": ["G", "major"], "out": "Gm7b5"},
+    {"in": "Bb13", "semitones": 2, "prefer": "auto", "key": ["C", "major"], "out": "C13"},
+    {"in": "E7#9", "semitones": -4, "prefer": "auto", "key": ["C", "major"], "out": "C7#9"},
+    {"in": "C6/9", "semitones": 7, "prefer": "auto", "key": ["G", "major"], "out": "G6/9"},
+    {"in": "Ebmaj9/G", "semitones": 2, "prefer": "auto", "key": ["F", "major"], "out": "Fmaj9/A"},
+    {"in": "Bdim7", "semitones": 1, "prefer": "auto", "key": ["C", "minor"], "out": "Cdim7"},
+    {"in": "Gsus4", "semitones": 12, "prefer": "auto", "key": ["G", "major"], "out": "Gsus4"},
+    {"in": "Abm", "semitones": 1, "prefer": "auto", "key": null, "out": "Am"},
+    {"in": "C#m", "semitones": -1, "prefer": "auto", "key": null, "out": "Cm"},
+    {"in": "Dbmaj7", "semitones": -13, "prefer": "auto", "key": null, "out": "Cmaj7"},
+    {"in": "AM7", "semitones": 2, "prefer": "auto", "key": ["B", "major"], "out": "BM7"},
+    {"in": "C7(b9)", "semitones": 2, "prefer": "auto", "key": null, "out": "D7(b9)"},
+    {"in": "F#", "semitones": 0, "prefer": "flat", "key": null, "out": "Gb"},
+    {"in": "Cm/Bb", "semitones": 2, "prefer": "auto", "key": ["D", "minor"], "out": "Dm/C"},
+    {"in": "C♯m7", "semitones": 2, "prefer": "auto", "key": null, "out": "D#m7"}
+  ],
+  "keys": [
+    {"tonic": "C", "mode": "major", "semitones": 5, "prefer": "auto", "out": "F"},
+    {"tonic": "C", "mode": "major", "semitones": 6, "prefer": "auto", "out": "F#"},
+    {"tonic": "C", "mode": "major", "semitones": 1, "prefer": "auto", "out": "Db"},
+    {"tonic": "A", "mode": "minor", "semitones": 1, "prefer": "auto", "out": "Bb"},
+    {"tonic": "A", "mode": "minor", "semitones": 6, "prefer": "auto", "out": "Eb"},
+    {"tonic": "E", "mode": "minor", "semitones": -1, "prefer": "auto", "out": "Eb"},
+    {"tonic": "E", "mode": "minor", "semitones": 2, "prefer": "auto", "out": "F#"},
+    {"tonic": "G", "mode": "major", "semitones": 1, "prefer": "sharp", "out": "G#"}
+  ]
+}

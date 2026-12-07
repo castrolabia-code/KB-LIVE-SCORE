@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kbls-engine"
+version = "0.1.0"
+description = "KB LIVE SCORE — motor local de análisis musical (CASTRO LABS)"
+requires-python = ">=3.10"
+license = { text = "Proprietary — CASTRO LABS" }
+dependencies = [
+  "numpy>=1.24",
+  "scipy>=1.10",
+  "librosa>=1.0",
+  "soundfile>=0.12",
+]
+
+[project.optional-dependencies]
+lyrics = ["faster-whisper>=1.0"]
+pdf = ["reportlab>=4.0"]
+dev = ["pytest>=7", "mir_eval>=0.7", "reportlab>=4.0"]
+
+[project.scripts]
+kbls-engine = "kbls_engine.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["kbls_engine*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
