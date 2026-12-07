@@ -1,0 +1,15 @@
+{
+  "name": "kb-live-score-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "KB LIVE SCORE — aplicación Windows (núcleo TypeScript; UI Tauri en Fase 2)",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "vitest": "^3.0.0"
+  }
+}
