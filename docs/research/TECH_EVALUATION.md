@@ -71,6 +71,29 @@ WCSR majmin en el rango típico de métodos con plantillas (~0.6–0.75 según l
 literatura MIREX) — debe **medirse** con el corpus real antes de declarar el
 objetivo de ahorro de 80–90 %.
 
+## 3b. Primera canción real (aportada por el usuario, 2026-12-07)
+"Luna Roja" (Sabor Canela y un Poquito de Café), MP3 3:15. **No se incluye en el repositorio**
+(distribución comercial). **Sin cifrado de referencia**: lo siguiente es observación, no una métrica.
+
+| aspecto | antes | después de la corrección |
+|---|---|---|
+| tempo | 185 BPM (×2 erróneo), confianza 0.59, 5 "cambios de tempo" falsos | **89.4 BPM** estable, confianza 0.88 (coincide con tempograma, rastreo y tempo percusivo: 89.1) |
+| confianza de downbeat | 0.08 | 0.37 |
+| tonalidad | Si♭ mayor (0.44) | Sol menor (0.57) — relativa; a confirmar con referencia |
+| acordes | — | núcleo diatónico plausible (Cm7, Gm7, B♭maj7, Dm7, E♭maj7) |
+| tiempo de análisis | 22 s (RTF 0.11, sin letra) | igual |
+
+Problemas que siguen visibles (requieren el cifrado real para corregir sin adivinar):
+- exceso de bajos "slash" y de séptimas; algunos acordes cromáticos sospechosos (D♭m7, G♭maj7);
+- cambios de acorde demasiado frecuentes (ritmo armónico cortado);
+- confianza de acordes descalibrada (mediana 0.11: casi todo queda marcado para revisar);
+- la estructura no detecta repeticiones (todo "estrofa");
+- probable influencia de la voz en el croma → separación de fuentes (Demucs, MIT) a evaluar.
+
+Causa del error de tempo: la prueba de subdivisión confundía contratiempos fuertes con pulsos.
+Ahora el doble tempo solo se acepta si el rastreador se engancha a él (±3 %) sin perder regularidad
+(`_accept_double`, prueba de regresión con los valores medidos).
+
 ## 4. Pendiente de Fase 0
 - Corpus real autorizado (pop, rock, balada, folclore, cuarteto, tango, jazz, instrumental) con referencias humanas.
 - Medir faster-whisper (tiny/base/small int8) en voz cantada ES/EN: WER y tiempo en equipo de 8 GB. En este entorno de CI la red a Hugging Face está bloqueada: el adaptador está implementado y probado con un transcriptor simulado.

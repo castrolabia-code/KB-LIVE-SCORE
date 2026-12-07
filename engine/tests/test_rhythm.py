@@ -47,3 +47,19 @@ def test_meter_hint_respected():
     s = pop_song(100)
     r = analyze_rhythm(s.y, s.sr, meter_hint=(3, 4))
     assert r.meter == (3, 4)
+
+
+def test_double_tempo_only_when_tracker_locks():
+    """Regresión de un caso real (tema con contratiempos fuertes, ~89 BPM): la prueba de
+    subdivisión sugería duplicar, pero el rastreo a 178 no se enganchaba (mediana 184,6, más
+    irregular) y el resultado era 185 BPM con cambios de tempo falsos."""
+    import numpy as np
+
+    from kbls_engine.analysis.rhythm import _accept_double
+    rng = np.random.default_rng(0)
+    single = 60 / 89.1 * (1 + 0.048 * rng.standard_normal(280))
+    bad_double = 60 / 184.6 * (1 + 0.065 * rng.standard_normal(570))
+    assert not _accept_double(single, bad_double, 89.1)
+    good_double = 60 / 178.2 * (1 + 0.045 * rng.standard_normal(570))  # se engancha: rock en 2 y 4
+    assert _accept_double(single, good_double, 89.1)
+    assert not _accept_double(single, good_double[:5], 89.1)

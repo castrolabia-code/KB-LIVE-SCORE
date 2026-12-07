@@ -54,6 +54,16 @@ def _local_bpm(beats: np.ndarray, win: int = 9) -> np.ndarray:
     return 60.0 / medfilt(ibi, max(1, k))
 
 
+def _accept_double(ibi1: np.ndarray, ibi2: np.ndarray, tempo: float) -> bool:
+    """¿El rastreo a doble tempo es consistente? Se exige que se enganche al doble (±3 %) y que
+    sus intervalos no sean más irregulares que los del tempo simple."""
+    if len(ibi2) <= 8 or len(ibi1) < 2:
+        return False
+    locked = abs(60.0 / float(np.median(ibi2)) - tempo * 2) / (tempo * 2) < 0.03
+    regular = (ibi2.std() / ibi2.mean()) <= 1.15 * (ibi1.std() / ibi1.mean()) + 0.005
+    return bool(locked and regular)
+
+
 def _tempo_changes(beats: np.ndarray, min_beats: int = 8, rel: float = 0.04) -> list[tuple[float, float]]:
     lb = _local_bpm(beats)
     if len(lb) < 2 * min_beats:
@@ -119,10 +129,15 @@ def analyze_rhythm(y: np.ndarray, sr: int, chroma_beats: np.ndarray | None = Non
         q_ratio = float(np.median(_sample(onset, qf.astype(int), 1)) /
                         (np.median(_sample(onset, tf3.astype(int), 1)) + 1e-9))
         if ratio > 0.75 and q_ratio > 1.1:
-            tempo_global *= 2
-            _, beat_frames = librosa.beat.beat_track(onset_envelope=onset, sr=sr, hop_length=HOP,
-                                                     bpm=tempo_global, trim=False)
-            beats = librosa.frames_to_time(beat_frames, sr=sr, hop_length=HOP)
+            # Solo se acepta el doble si el rastreador se "engancha" a él: mismo tempo (±3 %) y
+            # pulsos no más irregulares. Los contratiempos fuertes (cumbia, reggae, ska) hacen que
+            # la prueba anterior pase sin que el pulso real sea el doble (caso real "Luna Roja").
+            _, bf2 = librosa.beat.beat_track(onset_envelope=onset, sr=sr, hop_length=HOP,
+                                             bpm=tempo_global * 2, trim=False)
+            b2 = librosa.frames_to_time(bf2, sr=sr, hop_length=HOP)
+            if _accept_double(np.diff(beats), np.diff(b2), tempo_global):
+                tempo_global *= 2
+                beat_frames, beats = bf2, b2
 
     # Tempo local restringido a la octava del tempo global (evita errores x2 / x0.5)
     tg = librosa.feature.tempogram(onset_envelope=onset, sr=sr, hop_length=HOP, win_length=384)

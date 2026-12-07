@@ -52,7 +52,7 @@ Probado **en Linux** (no equivale a Windows):
 - Firma de código, detección automática de idioma de la UI en Windows, opciones de diseño PDF en la UI, PNG.
 
 ## Pendiente / limitaciones conocidas
-- **Sin validación con música real** (no hay corpus autorizado). Las métricas sintéticas (~0.98 WCSR) NO representan mezclas reales.
+- **Validación real mínima**: 1 canción real sin cifrado de referencia (ver TECH_EVALUATION §3b); reveló y se corrigió un error de tempo ×2; acordes/estructura aún débiles en mezcla real. Las métricas sintéticas (~0.98 WCSR) NO representan mezclas reales.
 - Whisper: medir WER y tiempos (tiny/base/small) en ES/EN cantado; separación de voz (Demucs) no integrada.
 - Tonalidad ambigua en progresiones ii-V-I con dominantes secundarias.
 - Novenas/oncenas/trecenas y acordes alterados: solo 9ª con umbral alto; resto no detectado.

@@ -17,4 +17,5 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · Versiona
   aviso `lyrics_model_missing`.
 - CI de escritorio: pruebas Rust (con motor real) y artefacto de instalador Windows **de prueba**, sin firmar.
 ### Fixed
+- Tempo duplicado por error en temas con contratiempos fuertes (caso real: 185 → 89 BPM).
 - El análisis ya no sobrescribe un `.kbls` existente con el mismo nombre (crea "nombre (2).kbls").
