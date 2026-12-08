@@ -87,16 +87,20 @@ jobs:
         shell: pwsh
         run: |
           $setup = Get-ChildItem desktop/src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
-          Start-Process $setup.FullName -ArgumentList "/S" -Wait
-          $py = Get-ChildItem "$env:LOCALAPPDATA" -Recurse -Filter python.exe -ErrorAction SilentlyContinue |
-                Where-Object { $_.FullName -match "\\engine\\python\\python.exe$" } | Select-Object -First 1
-          if (-not $py) { throw "No se encontró el motor en la instalación" }
+          # Carpeta de instalación con tildes, eñe y espacios (como C:\Users\José\...)
+          $dest = "C:\Música Ñandú José\KB LIVE SCORE"
+          Start-Process $setup.FullName -ArgumentList "/S", "/D=$dest" -Wait
+          $py = Get-Item (Join-Path $dest "engine\python\python.exe") -ErrorAction SilentlyContinue
+          if (-not $py) { throw "No se encontró el motor en la instalación ($dest)" }
           Write-Host "Motor instalado en $($py.FullName)"
           $eng = Split-Path (Split-Path $py.FullName)
           $app = Get-ChildItem (Split-Path $eng) -Filter "*.exe" | Where-Object { $_.Name -notmatch "uninstall" } | Select-Object -First 1
           if (-not $app) { throw "No se encontró el ejecutable de la app" }
           # Mismo camino que la app (código Rust de kbls-core), archivo con acentos y progreso JSONL
           $env:KBLS_TEST_BUNDLED_ENGINE = $eng
+          # temporales (audio, proyectos, caché de numba) también en una ruta con acentos
+          $env:TMP = "C:\Música Ñandú José\temp"; $env:TEMP = $env:TMP
+          New-Item -ItemType Directory -Force $env:TMP | Out-Null
           cargo test --manifest-path desktop/core-rs/Cargo.toml --test core installed_bundled_engine -- --nocapture
           if ($LASTEXITCODE -ne 0) { throw "El motor instalado falló por el camino de la app" }
           Write-Host "OK: app $($app.Name), motor instalado analiza y exporta"
