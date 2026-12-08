@@ -14,11 +14,23 @@ from pathlib import Path
 
 
 def _emit(obj):
-    sys.stdout.write(json.dumps(obj, ensure_ascii=False) + "\n")
+    # JSON en ASCII puro (\uXXXX): llega intacto sea cual sea la codificación de la consola/tubería
+    sys.stdout.write(json.dumps(obj, ensure_ascii=True) + "\n")
     sys.stdout.flush()
 
 
+def _utf8_stdio() -> None:
+    """Salida en UTF-8 aunque Python ignore PYTHONIOENCODING (p. ej. con -I en el motor empaquetado);
+    en Windows la codificación por defecto de una tubería es la del sistema (cp1252)."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 def main(argv=None) -> int:
+    _utf8_stdio()
     ap = argparse.ArgumentParser(prog="kbls-engine", description="KB LIVE SCORE — motor de análisis")
     sub = ap.add_subparsers(dest="cmd", required=True)
     a = sub.add_parser("analyze", help="Analizar audio y crear proyecto .kbls")

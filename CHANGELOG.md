@@ -19,5 +19,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · Versiona
   humo e instalación silenciosa en CI.
 - CI de escritorio: pruebas Rust (con motor real) y artefacto de instalador Windows **de prueba**, sin firmar.
 ### Fixed
+- Windows: "Motor: OSError: [Errno 22] Invalid argument" al importar un archivo con acentos (p. ej. "Café").
+  El motor empaquetado (-I) escribía en cp1252 y la app dejaba de leer ante bytes no UTF-8. Ahora: salida JSON en
+  ASCII, stdio UTF-8 forzado (-X utf8), lectura tolerante en la app y mensajes de error con la ubicación.
 - Tempo duplicado por error en temas con contratiempos fuertes (caso real: 185 → 89 BPM).
 - El análisis ya no sobrescribe un `.kbls` existente con el mismo nombre (crea "nombre (2).kbls").

@@ -146,14 +146,21 @@ def smoke_test(py: Path) -> None:
     env["KBLS_FFMPEG_DIR"] = str(OUT / "ffmpeg")
     env["NUMBA_CACHE_DIR"] = str(tmp / "numba")
     env["PATH"] = r"C:\Windows\System32;C:\Windows"  # sin el Python ni el FFmpeg del sistema
-    wav = tmp / "prueba.wav"
+    wav = tmp / "Café ñandú.wav"  # nombre con acentos: caso real que falló en Windows
     run([str(py), "-I", "-c",
          "import sys, soundfile as sf\nfrom kbls_engine.testing.synth import pop_song\n"
          "s = pop_song(100, seed=1)\nsf.write(sys.argv[1], s.y, s.sr)", str(wav)], env=env)
-    mp3 = tmp / "prueba.mp3"  # también se prueba la decodificación por FFmpeg empaquetado
+    mp3 = tmp / "Café ñandú.mp3"  # también se prueba la decodificación por FFmpeg empaquetado
     run([str(OUT / "ffmpeg" / "ffmpeg.exe"), "-hide_banner", "-loglevel", "error", "-i", str(wav), str(mp3)], env=env)
-    run([str(py), "-I", "-m", "kbls_engine.cli", "analyze", str(mp3), "-o", str(tmp), "--no-lyrics", "--jsonl"], env=env)
-    proj = tmp / "prueba.kbls"
+    # Igual que la app: -I -X utf8, progreso JSONL; la salida debe ser UTF-8 válido
+    r = subprocess.run([str(py), "-I", "-X", "utf8", "-m", "kbls_engine.cli", "analyze", str(mp3), "-o", str(tmp),
+                        "--no-lyrics", "--jsonl"], env=env, capture_output=True)
+    if r.returncode != 0:
+        raise SystemExit("Prueba de humo: análisis falló:\n" + r.stderr.decode("utf-8", "replace")[-2000:])
+    events = [json.loads(ln) for ln in r.stdout.decode("utf-8").splitlines() if ln.startswith("{")]
+    if not any(e["event"] == "done" for e in events):
+        raise SystemExit(f"Prueba de humo: sin evento 'done': {events[-3:]}")
+    proj = tmp / "Café ñandú.kbls"
     check = run([str(py), "-I", "-c",
                  "import sys\nfrom kbls_engine.project import kbls\np = kbls.load(sys.argv[1])\n"
                  "print(p['analysis']['tempo']['bpm'], p['source']['codec'])", str(proj)], env=env, capture=True).stdout

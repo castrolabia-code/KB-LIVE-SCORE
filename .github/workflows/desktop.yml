@@ -71,7 +71,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: desktop/src-tauri
+          workspaces: |
+            desktop/core-rs
+            desktop/src-tauri
       - name: Empaquetar motor (Python embebible + FFmpeg LGPL) y prueba de humo
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -93,13 +95,10 @@ jobs:
           $eng = Split-Path (Split-Path $py.FullName)
           $app = Get-ChildItem (Split-Path $eng) -Filter "*.exe" | Where-Object { $_.Name -notmatch "uninstall" } | Select-Object -First 1
           if (-not $app) { throw "No se encontró el ejecutable de la app" }
-          $env:KBLS_FFMPEG_DIR = Join-Path $eng "ffmpeg"
-          $env:NUMBA_CACHE_DIR = Join-Path $env:RUNNER_TEMP "numba"
-          & $py.FullName -I -c "from kbls_engine.testing.synth import pop_song; import soundfile as sf; s=pop_song(96, seed=2); sf.write(r'$env:RUNNER_TEMP\i.wav', s.y, s.sr)"
-          & $py.FullName -I -m kbls_engine.cli analyze "$env:RUNNER_TEMP\i.wav" -o $env:RUNNER_TEMP --no-lyrics
-          if ($LASTEXITCODE -ne 0) { throw "El motor instalado falló" }
-          & $py.FullName -I -m kbls_engine.cli export "$env:RUNNER_TEMP\i.kbls" --format pdf -o "$env:RUNNER_TEMP\i.pdf"
-          if ($LASTEXITCODE -ne 0) { throw "La exportación con el motor instalado falló" }
+          # Mismo camino que la app (código Rust de kbls-core), archivo con acentos y progreso JSONL
+          $env:KBLS_TEST_BUNDLED_ENGINE = $eng
+          cargo test --manifest-path desktop/core-rs/Cargo.toml --test core installed_bundled_engine -- --nocapture
+          if ($LASTEXITCODE -ne 0) { throw "El motor instalado falló por el camino de la app" }
           Write-Host "OK: app $($app.Name), motor instalado analiza y exporta"
       - uses: actions/upload-artifact@v4
         with:

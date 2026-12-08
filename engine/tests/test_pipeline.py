@@ -96,3 +96,24 @@ def test_cli_reports_missing_lyrics_model_and_never_overwrites(tmp_path, pop, ca
     assert p1["analysis"]["warnings"] == ["lyrics_model_missing"]
     assert p1["analysis"]["lyrics"]["source"] == "none"
     assert p2["analysis"]["warnings"] == []
+
+
+def test_cli_jsonl_non_ascii_filename_with_legacy_stdout_encoding(tmp_path, pop):
+    """Regresión Windows: con -I se ignora PYTHONIOENCODING y la tubería usa cp1252. El progreso
+    debe salir en ASCII/UTF-8 válido para un archivo con acentos ("Café")."""
+    import os
+    import subprocess
+    import sys
+
+    import soundfile as sf
+    wav = tmp_path / "Café ñandú.wav"
+    sf.write(wav, pop.y[: pop.sr * 20], pop.sr)
+    env = {**os.environ, "PYTHONIOENCODING": "cp1252"}  # codificación heredada de Windows
+    r = subprocess.run([sys.executable, "-m", "kbls_engine.cli", "analyze", str(wav), "-o", str(tmp_path),
+                        "--jsonl", "--no-lyrics"], capture_output=True, env=env, timeout=300)
+    assert r.returncode == 0, r.stderr.decode("utf-8", "replace")
+    text = r.stdout.decode("utf-8")  # falla si hay bytes que no son UTF-8
+    events = [json.loads(ln) for ln in text.splitlines() if ln.startswith("{")]
+    assert all(ln.isascii() for ln in text.splitlines())
+    done = [e for e in events if e["event"] == "done"]
+    assert done and done[0]["file"].endswith("Café ñandú.wav")

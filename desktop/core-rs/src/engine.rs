@@ -66,8 +66,8 @@ impl EngineCommand {
             return None;
         }
         let mut c = Self::python(exe);
-        // aislado del Python del usuario: no lee paquetes de usuario ni PYTHONPATH externo
-        c.prefix_args.insert(0, "-I".into());
+        // aislado del Python del usuario (-I ignora también PYTHONIOENCODING): forzar UTF-8 con -X utf8
+        c.prefix_args.splice(0..0, ["-I".to_string(), "-X".into(), "utf8".into()]);
         let ff = engine_dir.join("ffmpeg");
         if ff.is_dir() {
             c.env.push(("KBLS_FFMPEG_DIR".into(), ff.to_string_lossy().into()));
@@ -112,9 +112,7 @@ impl EngineCommand {
             .envs(self.env.iter().map(|(k, v)| (k, v))).output()
             .map_err(|e| Error::Engine(format!("No se pudo iniciar el motor: {e}")))?;
         if !out.status.success() {
-            let err = String::from_utf8_lossy(&out.stderr);
-            let last = err.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("error desconocido");
-            return Err(Error::Engine(last.chars().take(800).collect()));
+            return Err(Error::Engine(summarize_stderr(&String::from_utf8_lossy(&out.stderr))));
         }
         Ok(())
     }
@@ -144,9 +142,12 @@ pub fn run_analysis(cmd: &EngineCommand, req: &AnalyzeRequest, cancel: Arc<Atomi
     let stdout = child.stdout.take().expect("stdout");
     let stderr = child.stderr.take().expect("stderr");
     let err_thread = std::thread::spawn(move || {
+        // Se guarda el final (donde está la excepción), tolerando bytes no UTF-8
         let mut s = String::new();
-        for l in BufReader::new(stderr).lines().map_while(|l| l.ok()) {
-            if s.len() < 4000 { s.push_str(&l); s.push('\n'); }
+        for l in lossy_lines(stderr) {
+            s.push_str(&l);
+            s.push('\n');
+            if s.len() > 16000 { s.drain(..s.len() - 8000); }
         }
         s
     });
@@ -163,7 +164,9 @@ pub fn run_analysis(cmd: &EngineCommand, req: &AnalyzeRequest, cancel: Arc<Atomi
         })
     };
     let mut outputs = Vec::new();
-    for line in BufReader::new(stdout).lines().map_while(|l| l.ok()) {
+    // Nunca dejar de leer ante una línea inválida: cerrar la tubería haría fallar al motor
+    // (en Windows: "OSError: [Errno 22] Invalid argument" al escribir).
+    for line in lossy_lines(stdout) {
         if let Ok(ev) = serde_json::from_str::<EngineEvent>(&line) {
             if let EngineEvent::Done { output, .. } = &ev { outputs.push(output.clone()); }
             on_event(ev);
@@ -176,8 +179,30 @@ pub fn run_analysis(cmd: &EngineCommand, req: &AnalyzeRequest, cancel: Arc<Atomi
         return Err(Error::Cancelled);
     }
     if !status.success() && outputs.is_empty() {
-        let msg = stderr_txt.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("error desconocido").to_string();
-        return Err(Error::Engine(msg));
+        return Err(Error::Engine(summarize_stderr(&stderr_txt)));
     }
     Ok(outputs)
+}
+
+/// Líneas de un flujo, decodificando con reemplazo los bytes que no son UTF-8.
+fn lossy_lines<R: std::io::Read>(r: R) -> impl Iterator<Item = String> {
+    let mut br = BufReader::new(r);
+    std::iter::from_fn(move || {
+        let mut buf = Vec::new();
+        match br.read_until(b'\n', &mut buf) {
+            Ok(0) | Err(_) => None,
+            Ok(_) => Some(String::from_utf8_lossy(&buf).trim_end_matches(['\r', '\n']).to_string()),
+        }
+    })
+}
+
+/// Mensaje de error útil: la excepción final y, si hay traza, el último lugar del código.
+pub fn summarize_stderr(stderr: &str) -> String {
+    let lines: Vec<&str> = stderr.lines().filter(|l| !l.trim().is_empty()).collect();
+    let Some(last) = lines.last() else { return "error desconocido (el motor terminó sin mensaje)".into() };
+    let place = lines.iter().rev().find(|l| l.trim_start().starts_with("File \"")).map(|l| l.trim());
+    match place {
+        Some(p) => format!("{} — en {}", last.trim(), p).chars().take(800).collect(),
+        None => last.trim().chars().take(800).collect(),
+    }
 }

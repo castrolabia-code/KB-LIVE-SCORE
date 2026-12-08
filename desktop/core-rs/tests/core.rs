@@ -234,7 +234,7 @@ fn bundled_engine_layout_is_discovered_and_isolated() {
     }
     let c = EngineCommand::bundled_python(&eng).unwrap();
     assert_eq!(c.program, exe);
-    assert_eq!(c.prefix_args, vec!["-I", "-m", "kbls_engine.cli"]);
+    assert_eq!(c.prefix_args, vec!["-I", "-X", "utf8", "-m", "kbls_engine.cli"]);
     assert!(c.env.iter().any(|(k, v)| k == "KBLS_FFMPEG_DIR" && v.ends_with("ffmpeg")));
     #[cfg(unix)]
     if real.is_some() {
@@ -243,4 +243,72 @@ fn bundled_engine_layout_is_discovered_and_isolated() {
         c.export(&fx.to_string_lossy(), "txt", &out.to_string_lossy(), 0, "en").unwrap();
         assert!(std::fs::read_to_string(out).unwrap().contains("Am"));
     }
+}
+
+#[test]
+fn invalid_utf8_progress_does_not_break_the_pipe() {
+    // Regresión (Windows, archivo "Café"): una línea con bytes cp1252 hacía que la app dejara de
+    // leer; el motor fallaba con "OSError: [Errno 22] Invalid argument" al seguir escribiendo.
+    use kbls_core::engine::*;
+    use std::sync::{atomic::AtomicBool, Arc};
+    let d = tempfile::tempdir().unwrap();
+    let script = d.path().join("cp1252_engine.py");
+    std::fs::write(&script, r#"import sys, json
+out = sys.stdout.buffer
+out.write(b'{"event":"progress","file":"Caf\xe9.mp3","stage":"decode","progress":0.1}\n')
+for i in range(2000):
+    out.write(b'{"event":"progress","file":"x","stage":"rhythm","progress":0.5}\n')
+out.write(json.dumps({"event":"done","file":"x","output":"ok.kbls"}).encode() + b"\n")
+out.flush()
+"#).unwrap();
+    let py = if cfg!(windows) { "python" } else { "python3" };
+    let cmd = EngineCommand { program: py.into(), prefix_args: vec![script.to_string_lossy().into()], env: vec![] };
+    let req = AnalyzeRequest { files: vec!["Café.mp3".into()], out_dir: ".".into(), ..Default::default() };
+    let mut n = 0;
+    let outs = run_analysis(&cmd, &req, Arc::new(AtomicBool::new(false)), |_| n += 1).unwrap();
+    assert_eq!(outs, vec!["ok.kbls".to_string()]);
+    assert!(n >= 2000);
+}
+
+#[test]
+fn engine_error_message_includes_location() {
+    let tb = "Traceback (most recent call last):\n  File \"C:\\x\\cli.py\", line 15, in _emit\n    sys.stdout.flush()\nOSError: [Errno 22] Invalid argument\n";
+    let m = kbls_core::engine::summarize_stderr(tb);
+    assert!(m.starts_with("OSError: [Errno 22] Invalid argument — en File"), "{m}");
+    assert!(kbls_core::engine::summarize_stderr("").contains("sin mensaje"));
+}
+
+/// Motor INSTALADO por el instalador (solo en CI Windows: `KBLS_TEST_BUNDLED_ENGINE=<instalación>\engine`).
+/// Mismo camino que la app: `bundled_python` + `run_analysis` con progreso JSONL, archivo con acentos.
+#[test]
+fn installed_bundled_engine_analyzes_non_ascii_file() {
+    let Ok(dir) = std::env::var("KBLS_TEST_BUNDLED_ENGINE") else {
+        eprintln!("KBLS_TEST_BUNDLED_ENGINE no definido: se omite");
+        return;
+    };
+    use kbls_core::engine::*;
+    use std::sync::{atomic::AtomicBool, Arc};
+    let mut cmd = EngineCommand::bundled_python(std::path::Path::new(&dir)).expect("motor empaquetado no encontrado");
+    let d = tempfile::tempdir().unwrap();
+    cmd.env.push(("NUMBA_CACHE_DIR".into(), d.path().join("numba").to_string_lossy().into()));
+    let wav = d.path().join("Café ñandú.wav");
+    let st = std::process::Command::new(&cmd.program)
+        .args(["-I", "-X", "utf8", "-c",
+               "import sys, soundfile as sf\nfrom kbls_engine.testing.synth import pop_song\ns = pop_song(90, seed=4)\nsf.write(sys.argv[1], s.y[: s.sr * 30], s.sr)",
+               &wav.to_string_lossy()])
+        .status().unwrap();
+    assert!(st.success());
+    let req = AnalyzeRequest { files: vec![wav.to_string_lossy().into()], out_dir: d.path().to_string_lossy().into(),
+                               lyrics: false, ..Default::default() };
+    let mut progress = 0;
+    let outs = run_analysis(&cmd, &req, Arc::new(AtomicBool::new(false)), |e| {
+        if matches!(e, EngineEvent::Progress { .. }) { progress += 1 }
+    }).unwrap();
+    assert_eq!(outs.len(), 1, "{outs:?}");
+    assert!(progress > 3);
+    let p = kbls_core::package::load(std::path::Path::new(&outs[0]), None).unwrap();
+    assert_eq!(p["source"]["fileName"], "Café ñandú.wav");
+    let pdf = d.path().join("Café.pdf");
+    cmd.export(&outs[0], "pdf", &pdf.to_string_lossy(), 2, "es").unwrap();
+    assert!(std::fs::read(&pdf).unwrap().starts_with(b"%PDF"));
 }
